@@ -709,6 +709,7 @@ function init(){ showPass();
 }
 /* ---------- Auth + cloud ---------- */
 const CFG=window.APP_CONFIG||{};
+try{ if(CFG.SUPABASE_URL) CFG.SUPABASE_URL=new URL(CFG.SUPABASE_URL).origin; }catch(e){}
 const sb=window.supabase.createClient(CFG.SUPABASE_URL||"https://x.supabase.co",CFG.SUPABASE_ANON_KEY||"x");
 let mode="in";
 const placeholder=()=>/YOUR-PROJECT-REF|YOUR-KEY/i.test((CFG.SUPABASE_URL||"")+(CFG.SUPABASE_ANON_KEY||""));
