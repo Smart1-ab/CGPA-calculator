@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>GradePoint NG · CGPA Calculator for Nigerian Students</title>
 <meta name="description" content="Professional CGPA calculator for Nigerian universities (5.0 scale) and polytechnics (4.0 scale).">
+<link rel="icon" type="image/svg+xml" sizes="any" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27%230b6b3a%27/%3E%3Cg%20fill%3D%27none%27%20stroke%3D%27%23fff%27%20stroke-width%3D%274%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M56%2024%2032%2013%208%2024l24%2011%2024-11Z%27/%3E%3Cpath%20d%3D%27M17%2030v13c8%205%2022%205%2030%200V30%27/%3E%3C/g%3E%3C/svg%3E">
+<link rel="icon" type="image/png" sizes="192x192" href="favicon.png">
+<link rel="apple-touch-icon" href="favicon.png">
+<meta name="theme-color" content="#0a2617">
 <style>
   :root{
     --bg:#f4f6f5; --surface:#ffffff; --surface-2:#f8faf9; --ink:#0f1a14; --ink-2:#3b4a41; --muted:#6b7a71;
@@ -186,6 +190,12 @@
     .r-head p{margin:2px 0 0;font-size:9pt;color:#444}
     .r-info{display:grid;grid-template-columns:repeat(2,1fr);gap:4px 24px;font-size:10pt;margin-bottom:12px}
     .r-info b{display:inline-block;min-width:110px;color:#333}
+    .r-id{display:flex;gap:16px;align-items:flex-start;margin-bottom:12px}
+    .r-info-t{border-collapse:collapse;flex:1;font-size:10pt}
+    .r-info-t td{border:1px solid #bbb;padding:4px 8px}
+    .r-info-t td:first-child{width:135px;font-weight:600;background:#f3f7f5 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .r-pass{width:100px;font-size:9pt;color:#c00;text-align:center}
+    .r-pass img{display:block;width:100px;height:120px;object-fit:cover;border:1px solid #bbb;margin-top:3px}
     .r-sum{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid #bbb;margin-bottom:14px}
     .r-sum div{padding:8px;border-right:1px solid #bbb;text-align:center;font-size:9pt}
     .r-sum div:last-child{border-right:0}
@@ -198,6 +208,9 @@
     .r-sem td.r,.r-sem th.r{text-align:right}
     .r-foot{margin-top:16px;font-size:8.5pt;color:#555;border-top:1px solid #ccc;padding-top:6px}
   }
+  .tbl-wrap{overflow-x:auto}
+  .c-code{width:120px}.c-title{width:auto;min-width:220px}
+  @media (min-width:641px){table.courses{min-width:880px}}
   /* Login */
   .auth{position:fixed;inset:0;z-index:100;background:var(--bg);display:grid;place-items:center;padding:20px}
   .auth-card{width:100%;max-width:400px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
@@ -271,7 +284,7 @@
             <div><label for="p-dept">Department</label><input id="p-dept" data-p="dept" placeholder="e.g. Accounting"></div>
             <div><label for="p-prog">Programme</label><input id="p-prog" data-p="prog" placeholder="e.g. B.Sc. Accounting"></div>
             <div><label for="p-level">Current level</label><input id="p-level" data-p="level" placeholder="e.g. 200"></div>
-            <div><label>Passport (optional)</label><div style="display:flex;align-items:center;gap:10px"><img id="passPrev" alt="" style="width:38px;height:38px;border-radius:8px;object-fit:cover;border:1px solid var(--line-2);display:none"><button class="btn btn-secondary" id="passBtn" type="button">Upload photo</button><input type="file" id="passIn" accept="image/*" hidden></div></div>
+            <div><label>Passport (optional)</label><div style="display:flex;align-items:center;gap:10px"><img id="passPrev" alt="" style="width:38px;height:38px;border-radius:8px;object-fit:cover;border:1px solid var(--line-2);display:none"><button class="btn btn-secondary" id="passBtn" type="button">Upload photo</button><button class="btn btn-secondary" id="passDel" type="button" style="display:none;color:var(--danger)">Remove</button><input type="file" id="passIn" accept="image/*" hidden></div></div>
           </div>
         </div>
       </section>
@@ -352,17 +365,13 @@
             <div><label for="target">Target CGPA</label><input id="target" class="num" type="number" step="0.01" min="0" placeholder="4.50"></div>
             <div><label for="remUnits">Units remaining</label><input id="remUnits" class="num" type="number" min="1" step="1" placeholder="60"></div>
           </div>
-          <div id="planOut"><p class="help">Enter a target and the units left in your programme to see the GPA you need.</p></div>
+          <div id="planOut"><p class="help">Enter the units you have left (your programme total minus units done; check your department handbook) and a target CGPA.</p></div>
         </div>
       </section>
     </aside>
   </div>
 </div>
 
-<footer>
-  <span>Unofficial tool. Always confirm with your institution's official result.</span>
-  <span>Your data is stored only on this device.</span>
-</footer>
 
 <div class="report" id="report"></div>
 <div class="toast" id="toast"></div>
@@ -417,6 +426,7 @@ async function cloudSave(){
 const S = () => SCALES[state.scale];
 const pointFor = g => { const x = S().grades.find(z=>z.g===g); return x ? x.p : null; };
 function gradeFromScore(v){
+  if (/^\s*n\s*\/?\s*a\s*$/i.test(String(v))) return "F";
   if (v === "" || v === null || isNaN(v)) return "";
   v = Number(v); if (v < 0 || v > 100) return "";
   return S().grades.find(g=>v>=g.min).g;
@@ -427,12 +437,13 @@ const esc = s => String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">"
 const $ = id => document.getElementById(id);
 
 function semStats(sem){
-  let u=0, gp=0, n=0; const fails=[];
+  let u=0, gp=0, n=0, ua=0; const fails=[];
   sem.courses.forEach(c=>{
     const units = Number(c.units), p = pointFor(c.grade);
+    if (units>0) ua+=units;
     if (units>0 && p!==null){ u+=units; gp+=units*p; n++; if (p===0) fails.push(c.code||c.title||"Untitled course"); }
   });
-  return {u, gp, n, gpa: u ? gp/u : 0, fails};
+  return {u, ua, gp, n, gpa: u ? gp/u : 0, fails};
 }
 const classify = v => S().classes.find(c=>v>=c.min);
 
@@ -456,7 +467,7 @@ function renderSemesters(){
         </div>
       </div>
       <div class="card-b">
-        <table class="courses">
+        <div class="tbl-wrap"><table class="courses">
           <thead><tr>
             <th>S/No.</th><th class="c-code">Code</th><th class="c-title">Title</th><th class="c-units">Unit</th><th class="c-status">Status</th>
             <th class="c-score">Final Score</th><th class="c-grade">Grade</th><th>GP</th><th>WGP</th><th class="c-del"></th>
@@ -469,7 +480,7 @@ function renderSemesters(){
               <td class="t-title" data-l="Course title"><input data-f="title" data-s="${si}" data-c="${ci}" value="${esc(c.title)}" placeholder="Use of English"></td>
               <td class="ctr" data-l="Unit"><input class="num" data-f="units" data-s="${si}" data-c="${ci}" type="number" min="0" max="12" value="${esc(c.units)}" placeholder="3"></td>
               <td class="ctr" data-l="Status"><select data-f="status" data-s="${si}" data-c="${ci}"><option value="C"${c.status==="C"?" selected":""}>C</option><option value="E"${c.status==="E"?" selected":""}>E</option><option value="R"${c.status==="R"?" selected":""}>R</option></select></td>
-              <td class="ctr" data-l="Final Score"><input class="num" data-f="score" data-s="${si}" data-c="${ci}" type="number" min="0" max="100" value="${esc(c.score)}" placeholder="0–100"></td>
+              <td class="ctr" data-l="Final Score"><input class="num" data-f="score" data-s="${si}" data-c="${ci}" type="text" inputmode="decimal" value="${esc(c.score)}" placeholder="0–100 or N/A"></td>
               <td class="ctr" data-l="Grade"><select class="grade-sel" data-f="grade" data-s="${si}" data-c="${ci}">${opts}</select></td>
               <td class="pts num" data-l="GP" id="gp-${si}-${ci}">–</td>
               <td class="pts num" data-l="WGP" id="pts-${si}-${ci}">–</td>
@@ -480,7 +491,8 @@ function renderSemesters(){
             <tr><td colspan="3" class="l">Total</td><td id="tuf-${si}">0</td><td colspan="4"></td><td id="tw-${si}">0</td><td></td></tr>
             <tr class="gpa-row"><td colspan="10">Grade Point Average (GPA): <span class="num" id="gf-${si}">0.00</span></td></tr>
           </tfoot>
-        </table>
+        </table></div>
+        <div class="alert warn" id="ng-${si}" style="display:none;margin:10px 0 0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4m0 4h.01"/></svg><div></div></div>
         <div class="sem-foot">
           <button class="btn btn-subtle" data-add-course="${si}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>Add course</button>
           <span class="help" style="margin:0">Status: C compulsory, E elective, R required. Type a score to grade automatically, or pick a grade.</span>
@@ -530,8 +542,12 @@ function compute(){
     U+=s.u; GP+=s.gp; N+=s.n; fails=fails.concat(s.fails.map(f=>({f, sem:sem.name})));
     if (s.u) trend.push({i:si, name:sem.name, gpa:s.gpa});
     const g=$("gpa-"+si); if (g) g.textContent=fmt(s.gpa);
-    const su=$("su-"+si); if (su) su.textContent=s.u;
-    [["tuf-",s.u],["tw-",trim(s.gp)],["gf-",fmt(s.gpa)]].forEach(([k,v])=>{const e=$(k+si); if(e) e.textContent=v;});
+    const su=$("su-"+si); if (su) su.textContent=s.ua;
+    [["tuf-",s.ua],["tw-",trim(s.gp)],["gf-",fmt(s.gpa)]].forEach(([k,v])=>{const e=$(k+si); if(e) e.textContent=v;});
+    const ng=$("ng-"+si);
+    if (ng){ const k=sem.courses.filter(c=>Number(c.units)>0&&pointFor(c.grade)===null).length;
+      ng.style.display=k?"flex":"none";
+      ng.lastElementChild.textContent=`${k} course${k>1?"s have":" has"} units but no grade, so ${k>1?"they are":"it is"} not in your GPA yet. Pick a grade, or type N/A in Final Score if the score is missing (it counts as F).`; }
     sem.courses.forEach((c,ci)=>{
       const p=pointFor(c.grade), u=Number(c.units), cell=$(`pts-${si}-${ci}`);
       if (cell) cell.textContent = (p!==null && u>0) ? trim(p*u) : "–";
@@ -582,15 +598,26 @@ function renderFocus(U){
 
 function plan(silent){
   const T=Number($("target").value), R=Number($("remUnits").value), out=$("planOut"), max=S().max;
-  if (!(T>0) || !(R>0)){ if(!silent) out.innerHTML='<p class="help">Enter a target and the units left in your programme to see the GPA you need.</p>'; return; }
+  if (!(R>0)){ if(!silent) out.innerHTML='<p class="help">Enter the units you still have to take. Add a target CGPA to see exactly what you need.</p>'; return; }
   let U=0,GP=0; const pc=Number(state.prevCgpa), pu=Number(state.prevUnits);
   if (state.prevCgpa!=="" && pc>=0 && pc<=max && pu>0){U+=pu;GP+=pc*pu;}
   state.semesters.forEach(s=>{const x=semStats(s);U+=x.u;GP+=x.gp;});
-  const need=(T*(U+R)-GP)/R, ok='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 5 5L20 7"/></svg>', warn='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4m0 4h.01"/></svg>';
-  if (T>max) out.innerHTML=`<div class="alert warn">${warn}<div>Your target can't be higher than ${max.toFixed(2)}.</div></div>`;
-  else if (need>max) out.innerHTML=`<div class="alert warn">${warn}<div>You would need an average of <b class="num">${fmt(need)}</b>, which isn't possible. Your highest reachable CGPA is <b class="num">${fmt((GP+max*R)/(U+R))}</b>.</div></div>`;
-  else if (need<=0) out.innerHTML=`<div class="alert ok">${ok}<div>You're already on track. You'll stay at or above <b class="num">${fmt(T)}</b> even with low grades in your remaining units.</div></div>`;
-  else out.innerHTML=`<div class="alert ok">${ok}<div>To finish with <b class="num">${fmt(T)}</b>, you need an average GPA of <b class="num">${fmt(need)}</b> across your remaining <b class="num">${R}</b> units.</div></div>`;
+  const ok='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 5 5L20 7"/></svg>', warn='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4m0 4h.01"/></svg>';
+  const needFor=t=>(t*(U+R)-GP)/R; let o="";
+  if (T>0){
+    const need=needFor(T), pts=T*(U+R)-GP;
+    if (T>max) o=`<div class="alert warn">${warn}<div>Your target can't be higher than ${max.toFixed(2)}.</div></div>`;
+    else if (need>max+1e-9) o=`<div class="alert warn">${warn}<div>You would need an average GPA of <b class="num">${fmt(need)}</b>, which isn't possible. Your highest reachable CGPA is <b class="num">${fmt((GP+max*R)/(U+R))}</b>.</div></div>`;
+    else if (need<=0) o=`<div class="alert ok">${ok}<div>You're already on track. You'll stay at or above <b class="num">${fmt(T)}</b> even with low grades in your remaining units.</div></div>`;
+    else o=`<div class="alert ok">${ok}<div>To finish with <b class="num">${fmt(T)}</b>, you need <b class="num">${trim(pts)}</b> more grade points from your remaining <b class="num">${R}</b> units. That is an average GPA of <b class="num">${fmt(need)}</b> out of ${max.toFixed(2)}.</div></div>`;
+  }
+  const SHORT=["First Class","Second Upper (2:1)","Second Lower (2:2)","Third Class","Pass","Fail"];
+  const rows=S().classes.map((c,i)=>({c,i})).filter(x=>x.c.min>0).map(x=>{ const n=needFor(x.c.min);
+    const v = n<=0 ? "Secured" : n>max+1e-9 ? "Out of reach" : fmt(n);
+    return `<tr><td>${SHORT[x.i]||x.c.n}</td><td class="num">${v}</td></tr>`; }).join("");
+  o+=`<div class="ref-box" style="margin-top:12px"><table class="ref"><tr><th>Class of degree</th><th>Avg GPA needed</th></tr>${rows}</table></div>
+      <p class="help">Based on your results so far and ${R} units remaining.</p>`;
+  out.innerHTML=o;
 }
 
 function buildReport(){
@@ -607,12 +634,7 @@ function buildReport(){
   }).join("");
   $("report").innerHTML = `
     <div class="r-head"><div><h1>Statement of Result (Unofficial)</h1><p>${esc(S().label)}</p></div><p>Generated ${date}</p></div>
-    <div class="r-info">
-      <div><b>Reg/Matric No.:</b> ${esc(p.matric)||"—"}</div><div><b>Name:</b> ${esc(p.name)||"—"}</div>
-      <div><b>Institution:</b> ${esc(p.inst)||"—"}</div><div><b>Faculty:</b> ${esc(p.fac)||"—"}</div>
-      <div><b>Department:</b> ${esc(p.dept)||"—"}</div><div><b>Programme:</b> ${esc(p.prog)||"—"}</div>
-      <div><b>Current level:</b> ${esc(p.level)||"—"}</div>${p.photo?`<div><img src="${p.photo}" alt="Passport" style="height:90px;border:1px solid #bbb"></div>`:""}
-    </div>
+    <div class="r-id"><table class="r-info-t">${[["Reg/Matric Number",p.matric],["Name",p.name],["Institution",p.inst],["Faculty",p.fac],["Department",p.dept],["Programme",p.prog],["Current Level",p.level]].map(([k,v])=>`<tr><td>${k}:</td><td>${esc(v)||"—"}</td></tr>`).join("")}</table>${p.photo?`<div class="r-pass"><b>Passport</b><img src="${p.photo}" alt="Passport"></div>`:""}</div>
     <div class="r-sum"><div>CGPA<b>${fmt(cgpa)}</b></div><div>Class<b style="font-size:11pt">${c}</b></div><div>Total units<b>${U}</b></div><div>Grade points<b>${trim(GP)}</b></div></div>
     ${prev}${sems || "<p>No courses entered.</p>"}
     <div class="r-foot">This is a personal calculation and not an official transcript. Confirm all results with your institution.</div>`;
@@ -701,7 +723,8 @@ $("passIn").onchange=e=>{
     state.profile.photo=c.toDataURL("image/jpeg",.8); URL.revokeObjectURL(u); save(); showPass(); toast("Passport added"); };
   img.src=u; e.target.value="";
 };
-function showPass(){ const i=$("passPrev"), p=state.profile.photo; i.style.display=p?"block":"none"; if(p) i.src=p; $("passBtn").textContent=p?"Change photo":"Upload photo"; }
+$("passDel").onclick=()=>{ state.profile.photo=""; save(); showPass(); toast("Photo removed"); };
+function showPass(){ $("passDel").style.display=state.profile.photo?"inline-flex":"none"; const i=$("passPrev"), p=state.profile.photo; i.style.display=p?"block":"none"; if(p) i.src=p; $("passBtn").textContent=p?"Change photo":"Upload photo"; }
 function init(){ showPass();
   Object.keys(state.profile).forEach(k=>{ const el=document.querySelector(`[data-p="${k}"]`); if (el) el.value=state.profile[k]||""; });
   $("prevCgpa").value=state.prevCgpa||""; $("prevUnits").value=state.prevUnits||"";
