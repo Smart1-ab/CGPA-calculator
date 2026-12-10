@@ -450,7 +450,16 @@ const classify = v => S().classes.find(c=>v>=c.min);
 function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),2200); }
 
 /* ---------- Render ---------- */
+function fillNA(s,c){
+  const course=state.semesters[s].courses[c];
+  if(!(Number(course.units)>0) || String(course.score).trim()!=="" || pointFor(course.grade)!==null) return false;
+  course.score="N/A"; course.grade="F";
+  const si=document.querySelector(`input[data-f="score"][data-s="${s}"][data-c="${c}"]`), se=document.querySelector(`select.grade-sel[data-s="${s}"][data-c="${c}"]`);
+  if(si) si.value="N/A"; if(se){ se.value="F"; se.classList.add("f"); }
+  return true;
+}
 function renderSemesters(){
+  state.semesters.forEach((sem,si)=>sem.courses.forEach((c,ci)=>fillNA(si,ci)));
   const opts = '<option value="">—</option>' + S().grades.map(g=>`<option value="${g.g}">${g.g} · ${g.p}</option>`).join("");
   $("semesters").innerHTML = state.semesters.map((sem,si)=>`
     <section class="card sem ${sem.collapsed?"collapsed":""}" data-sem="${si}">
@@ -651,11 +660,12 @@ document.addEventListener("input", e=>{
     const sel=document.querySelector(`select.grade-sel[data-s="${s}"][data-c="${c}"]`);
     if (f==="score"){ const g=gradeFromScore(t.value); course.grade=g; sel.value=g; }
     if (f==="grade"){ course.score=""; document.querySelector(`input[data-f="score"][data-s="${s}"][data-c="${c}"]`).value=""; }
+    if (f==="units") fillNA(s,c);
     sel.classList.toggle("f", course.grade==="F");
     compute();
   }
 });
-document.addEventListener("change", e=>{ if (e.target.dataset.f==="grade") compute(); });
+document.addEventListener("change", e=>{ const d=e.target.dataset; if (d.f==="score") fillNA(d.s,d.c); if (d.f==="grade"||d.f==="score") compute(); });
 document.addEventListener("click", e=>{
   const t=e.target.closest("button"); if (!t) return;
   if (t.dataset.scale){
