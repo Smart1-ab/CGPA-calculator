@@ -209,6 +209,13 @@
   .auth-msg.err{display:block;background:var(--danger-50);color:var(--danger);border:1px solid #fbd5d0}
   .auth-msg.ok{display:block;background:var(--brand-50);color:var(--brand);border:1px solid var(--brand-100)}
   .linkbtn{background:none;border:0;color:var(--brand);font:inherit;font-size:.85rem;font-weight:600;cursor:pointer;padding:0}
+  .pwrap{position:relative}.pwrap input{padding-right:64px}
+  .pwrap button{position:absolute;right:6px;top:4px;height:30px;padding:0 8px;border:0;background:none;color:var(--brand);font:inherit;font-size:.8rem;font-weight:700;cursor:pointer}
+  .fx h4{margin:16px 0 4px;font-size:.7rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}.fx h4:first-child{margin-top:0}
+  .fx-row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:.85rem}.fx-row:last-child{border-bottom:0}
+  .fx-row small{display:block;color:var(--muted);font-size:.76rem}.fx-tag{font-weight:800;white-space:nowrap;text-align:right}
+  .fx-tag.bad{color:var(--danger)}.fx-tag.good{color:var(--brand)}
+  .bar{height:6px;border-radius:4px;background:var(--line);margin-top:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--brand)}
   #syncTag{font-size:.78rem;color:#a9c7b5}
   @media (max-width:640px){#userEmail{display:none}}
 </style>
@@ -221,7 +228,7 @@
     <form class="auth-body" id="authForm">
       <h2 id="authTitle">Sign in to your account</h2>
       <div><label for="a-email">Email</label><input id="a-email" type="email" autocomplete="email" required placeholder="you@example.com"></div>
-      <div><label for="a-pw">Password</label><input id="a-pw" type="password" autocomplete="current-password" minlength="6" required placeholder="At least 6 characters"></div>
+      <div><label for="a-pw">Password</label><div class="pwrap"><input id="a-pw" type="password" autocomplete="current-password" minlength="6" required placeholder="At least 6 characters"><button type="button" id="pwToggle" aria-label="Show or hide password">Show</button></div></div>
       <div class="auth-msg" id="authMsg"></div>
       <button class="btn btn-primary" id="authBtn" style="justify-content:center" type="submit">Sign in</button>
       <div style="text-align:center;font-size:.85rem;color:var(--muted)"><span id="authAsk">New here?</span> <button type="button" class="linkbtn" id="authSwitch">Create an account</button></div>
@@ -331,6 +338,11 @@
       <section class="card">
         <div class="card-h"><h2>GPA trend</h2><span class="hint">By semester</span></div>
         <div class="card-b trend" id="trend"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-h"><h2>Study focus</h2><span class="hint">Where to read harder</span></div>
+        <div class="card-b fx" id="focus"></div>
       </section>
 
       <section class="card">
@@ -538,9 +550,34 @@ function compute(){
   } else { $("cls").textContent="No result yet"; $("clsNext").textContent="Add your courses to begin."; ring.style.stroke="#0b6b3a"; }
   $("failMsg").innerHTML = fails.length ? `<div class="alert danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg><div><b>${fails.length} carry-over${fails.length>1?"s":""}</b><br>${fails.map(x=>esc(x.f)).join(", ")}</div></div>` : "";
   renderTrend(trend);
+  renderFocus(U);
   plan(true);
   save();
   return {U,GP,cgpa};
+}
+
+function renderFocus(U){
+  const box=$("focus"), G=S().grades, max=S().max, all=[];
+  state.semesters.forEach(sem=>sem.courses.forEach(c=>{
+    const u=Number(c.units), p=pointFor(c.grade);
+    if(u>0&&p!==null) all.push({code:(c.code||"").toUpperCase().trim(), name:(c.code||c.title||"Untitled course").toUpperCase(), u, p, g:c.grade, score:c.score});
+  }));
+  if(!all.length){ box.innerHTML='<div class="empty">Enter your courses and results, and your study priorities will appear here.</div>'; return; }
+  const up=x=>{ const i=G.findIndex(z=>z.g===x.g); return i>0?G[i-1]:null; };
+  const gain=x=>{ const n=up(x); return n&&U ? x.u*(n.p-x.p)/U : 0; };
+  const pri=all.filter(x=>x.p<max).sort((a,b)=>b.u*(max-b.p)-a.u*(max-a.p)).slice(0,5);
+  const wins=all.map(x=>{ const n=up(x), s=Number(x.score); return n&&x.score!==""&&!isNaN(s)?{...x,n,need:n.min-s}:null; })
+    .filter(x=>x&&x.need>0&&x.need<=5).sort((a,b)=>a.need-b.need).slice(0,4);
+  const ar={}; all.forEach(x=>{ const m=x.code.match(/^(?:UA-)?([A-Z]+)/); if(!m) return; const a=ar[m[1]]=ar[m[1]]||{u:0,gp:0,n:0}; a.u+=x.u; a.gp+=x.u*x.p; a.n++; });
+  const areas=Object.entries(ar).filter(([k,v])=>v.n>=2).map(([k,v])=>({k,avg:v.gp/v.u,n:v.n})).sort((a,b)=>a.avg-b.avg).slice(0,4);
+  let o='<h4>Read hardest</h4>';
+  o+= pri.length ? pri.map(x=>{ const g=gain(x);
+    return `<div class="fx-row"><div><b>${esc(x.name)}</b><small>${x.u} unit${x.u>1?"s":""}${g?` · +${fmt(g)} CGPA if raised one grade`:""}</small></div><div class="fx-tag ${x.p===0?"bad":""}">${x.p===0?"Carry-over":x.g}</div></div>`; }).join("")
+    : '<div class="fx-row"><div>Every course is at the top grade. Well done.</div></div>';
+  if (wins.length) o+='<h4>Quick wins</h4>'+wins.map(x=>`<div class="fx-row"><div><b>${esc(x.name)}</b><small>Score ${esc(x.score)}, ${x.g} now</small></div><div class="fx-tag good">${x.need} more mark${x.need>1?"s":""}<small>for ${x.n.g}</small></div></div>`).join("");
+  if (areas.length) o+='<h4>Subject areas, weakest first</h4>'+areas.map(a=>`<div class="fx-row" style="display:block"><div style="display:flex;justify-content:space-between"><b>${esc(a.k)}</b><span class="num">${fmt(a.avg)} avg · ${a.n} courses</span></div><div class="bar"><i style="width:${Math.min(100,a.avg/max*100)}%;${a.avg/max<.5?"background:var(--danger)":""}"></i></div></div>`).join("");
+  o+='<p class="help">Ranked by units × points lost, so big-unit courses with low grades come first. Based only on the results you entered.</p>';
+  box.innerHTML=o;
 }
 
 function plan(silent){
@@ -674,19 +711,28 @@ function init(){ showPass();
 const CFG=window.APP_CONFIG||{};
 const sb=window.supabase.createClient(CFG.SUPABASE_URL||"https://x.supabase.co",CFG.SUPABASE_ANON_KEY||"x");
 let mode="in";
+const placeholder=()=>/YOUR-PROJECT-REF|YOUR-KEY/i.test((CFG.SUPABASE_URL||"")+(CFG.SUPABASE_ANON_KEY||""));
+function nice(err){
+  const m=err&&err.message||"Something went wrong";
+  if(/fetch|network/i.test(m)){ let host="(invalid URL)"; try{ host=new URL(CFG.SUPABASE_URL).host; }catch(e){}
+    return `Could not reach Supabase at ${host}. Check that SUPABASE_URL in config.js is your real Project URL (like https://abcdxyz.supabase.co).`; }
+  return m;
+}
 function authMsg(t,k){ const m=$("authMsg"); m.textContent=t||""; m.className="auth-msg"+(t?" "+k:""); }
 function setMode(m){ mode=m; const up=m==="up";
   $("authTitle").textContent=up?"Create your account":"Sign in to your account"; $("authBtn").textContent=up?"Create account":"Sign in";
   $("authAsk").textContent=up?"Already have an account?":"New here?"; $("authSwitch").textContent=up?"Sign in":"Create an account";
   $("a-pw").autocomplete=up?"new-password":"current-password"; authMsg(""); }
+$("pwToggle").onclick=()=>{ const i=$("a-pw"), s=i.type==="password"; i.type=s?"text":"password"; $("pwToggle").textContent=s?"Hide":"Show"; };
 $("authSwitch").onclick=()=>setMode(mode==="in"?"up":"in");
 $("authForm").onsubmit=async e=>{
-  e.preventDefault(); authMsg(""); const email=$("a-email").value.trim(), password=$("a-pw").value, b=$("authBtn"); b.disabled=true;
+  e.preventDefault(); authMsg("");
+  if(placeholder()) return authMsg("config.js still has the placeholder values. Put your real Supabase Project URL and publishable key in config.js, upload it to GitHub, and wait for Vercel to redeploy.","err"); const email=$("a-email").value.trim(), password=$("a-pw").value, b=$("authBtn"); b.disabled=true;
   try{
-    if(mode==="in"){ const {error}=await sb.auth.signInWithPassword({email,password}); if(error) authMsg(error.message,"err"); }
+    if(mode==="in"){ const {error}=await sb.auth.signInWithPassword({email,password}); if(error) authMsg(nice(error),"err"); }
     else { const {data,error}=await sb.auth.signUp({email,password});
-      if(error) authMsg(error.message,"err"); else if(!data.session) authMsg("Account created. Check your email to confirm it, then sign in.","ok"); }
-  }catch(err){ authMsg("Could not reach the server. Check your connection and config.js.","err"); }
+      if(error) authMsg(nice(error),"err"); else if(!data.session) authMsg("Account created. Check your email to confirm it, then sign in.","ok"); }
+  }catch(err){ authMsg(nice(err),"err"); }
   b.disabled=false;
 };
 $("logoutBtn").onclick=async()=>{ await sb.auth.signOut(); location.reload(); };
@@ -697,7 +743,7 @@ async function enter(session){
   else state = data ? normalise(data.data) : blank();
   $("auth").style.display="none"; init();
 }
-if(!CFG.SUPABASE_URL||!CFG.SUPABASE_ANON_KEY) authMsg("Add your Supabase URL and anon key to config.js first.","err");
+if(!CFG.SUPABASE_URL||!CFG.SUPABASE_ANON_KEY||placeholder()) authMsg("config.js has no real Supabase URL and key yet.","err");
 sb.auth.onAuthStateChange((ev,session)=>{
   if(session){ if(!user) setTimeout(()=>enter(session),0); }
   else if(ev==="INITIAL_SESSION"||ev==="SIGNED_OUT"){ user=null; $("auth").style.display="grid"; }
